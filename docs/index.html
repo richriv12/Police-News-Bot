@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Police Accountability News</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Karla:wght@400;700&family=Old+Standard+TT:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:#1b1b1b;font-family:'Old Standard TT',Georgia,serif;
+  -webkit-font-smoothing:antialiased}
+.wrap{max-width:860px;margin:0 auto;padding:40px 24px 56px}
+header{text-align:center;margin-bottom:28px}
+h1{font-family:'Karla',Arial,sans-serif;font-weight:700;letter-spacing:.14em;
+  text-transform:uppercase;font-size:26px;margin:0 0 10px}
+.sub{font-size:16px;letter-spacing:.02em;color:#444;margin:0 0 6px}
+.updated{font-family:'Karla',Arial,sans-serif;font-size:12px;letter-spacing:.08em;
+  text-transform:uppercase;color:#888}
+.tabs{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin:0 0 36px}
+.tabs button{font-family:'Karla',Arial,sans-serif;font-weight:700;font-size:12px;
+  letter-spacing:.1em;text-transform:uppercase;background:#fff;color:#1b1b1b;
+  border:2px solid #1b1b1b;border-radius:999px;padding:9px 18px;cursor:pointer}
+.tabs button[aria-pressed=true]{background:#1b1b1b;color:#fff}
+.day{margin:0 0 34px}
+.day h2{font-family:'Karla',Arial,sans-serif;font-weight:700;font-size:13px;
+  letter-spacing:.14em;text-transform:uppercase;margin:0 0 6px;padding-bottom:10px;
+  border-bottom:1px solid #d9d9d9}
+ul{list-style:none;margin:0;padding:0}
+li{padding:16px 0;border-bottom:1px solid #eee}
+li a{color:#1b1b1b;text-decoration:none;font-size:19px;line-height:1.35}
+li a:hover{text-decoration:underline;text-underline-offset:3px}
+.meta{margin-top:6px;font-family:'Karla',Arial,sans-serif;font-size:13px;color:#777}
+.tag{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:3px;background:#f1ede3;
+  color:#5a5040;font-size:11px;letter-spacing:.06em;text-transform:uppercase}
+.empty{text-align:center;color:#777;padding:40px 0}
+footer{margin-top:40px;text-align:center;font-family:'Karla',Arial,sans-serif;font-size:12px;color:#999}
+@media (max-width:600px){
+  .wrap{padding:28px 16px 40px} h1{font-size:20px;letter-spacing:.1em}
+  li a{font-size:17px} .tag{margin-left:0;margin-top:6px}
+  .meta{display:flex;flex-direction:column;align-items:flex-start}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1>Police Accountability News</h1>
+<p class="sub">Stories from across the United States on police misconduct and accountability</p>
+<div class="updated">Updated December 21, 2026 at 12:18 PM ET</div>
+</header>
+<nav class="tabs"><button data-filter="all" aria-pressed="true">All</button><button data-filter="s0" aria-pressed="false">Misconduct &amp; Use of Force</button><button data-filter="s1" aria-pressed="false">Lawsuits &amp; Settlements</button></nav>
+<p class="empty">No stories yet. Check back soon.</p>
+<footer>Headlines link to the original publishers. Updated automatically each morning.</footer>
+</div>
+<script>
+document.querySelectorAll('.tabs button').forEach(function(b){
+  b.addEventListener('click',function(){
+    var f=b.dataset.filter;
+    document.querySelectorAll('.tabs button').forEach(function(x){
+      x.setAttribute('aria-pressed', x===b ? 'true' : 'false');});
+    document.querySelectorAll('li[data-section]').forEach(function(li){
+      li.hidden = f!=='all' && li.dataset.section!==f;});
+    document.querySelectorAll('.day').forEach(function(d){
+      d.hidden = !d.querySelector('li:not([hidden])');});
+  });
+});
+</script>
+</body>
+</html>
