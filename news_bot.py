@@ -35,15 +35,21 @@ SECTIONS = {
         '"police misconduct"',
         '"excessive force" police',
         '"police brutality"',
-        'officer charged OR indicted OR arrested "police officer"',
-        '"police shooting" investigation',
+        '"officer charged" OR "officer indicted" OR "officer arrested"',
+        '"deputy charged" OR "deputy indicted" OR "deputy arrested"',
+        '"officer fired" OR "officer suspended" OR "officer decertified"',
+        '"internal affairs" police',
+        '"body camera" police shooting',
+        '"use of force" police investigation',
     ],
     "Lawsuits & Settlements": [
         'police lawsuit settlement',
         '"civil rights lawsuit" police',
-        '"wrongful arrest" OR "false arrest" police lawsuit',
+        '"false arrest" OR "wrongful arrest" lawsuit',
         '"wrongful death" lawsuit police',
-        'police department sued',
+        '"excessive force" lawsuit',
+        '"wrongful conviction" settlement',
+        '"consent decree" police',
     ],
 }
 
@@ -53,10 +59,35 @@ ARCHIVE_DAYS = 7             # how many days of stories stay on the page
 MAX_NEW_PER_SECTION = 20     # cap on new stories added per section per run
 TIMEZONE = ZoneInfo("America/New_York")
 
-# Sources that are usually noise for this purpose (press-release mills, etc.).
+# Sources that are usually noise or non-U.S. outlets (matched against the
+# source name and website, spaces ignored).
 BLOCKED_SOURCES = {
     "openpr.com", "einpresswire", "prnewswire", "globenewswire", "yahoo finance",
+    "facebook", "howl.link", "newsbreak", "rediff", "timescolonist",
+    "israelnationalnews", "israel national news", "geo.tv", "geo news", "thewire",
+    "assamtribune", "newsmobile", "iol.co.za", "essexlive", "ukrmedia",
+    "mindanao", "newagebd", "new age bd", "cyprus", "mwanzo", "redditch",
 }
+
+# Only keep stories from websites ending in one of these (drops .co.uk, .in,
+# .co.za, .ca and other foreign domains).
+ALLOWED_TLDS = {"com", "org", "net", "gov", "us", "edu", "news", "tv", "info",
+                "co", "io", "media", "today", "press", "law"}
+
+# Headlines mentioning these places are almost always non-U.S. stories.
+FOREIGN_WORDS = [
+    "india", "indian", "gandhi", "delhi", "mumbai", "pakistan", "lahore", "karachi",
+    "bangladesh", "dhaka", "nigeria", "kenya", "uganda", "tanzania", "south africa",
+    "pietermaritzburg", "durban", "johannesburg", "cape town", "britain", "british",
+    "england", "scotland", "wales", "london", "bristol", "essex", "manchester",
+    "ireland", "dublin", "canada", "canadian", "rcmp", "ontario", "quebec",
+    "toronto", "vancouver", "australia", "sydney", "melbourne", "new zealand",
+    "philippines", "manila", "korea", "korean", "seoul", "jeju", "japan", "china",
+    "chinese", "hong kong", "israel", "israeli", "gaza", "ukraine", "ukrainian",
+    "lviv", "kyiv", "russia", "moscow", "cyprus", "limassol", "greece", "turkey",
+    "france", "paris", "germany", "brazil", "colombia", "argentina", "venezuela",
+    "afcon", "parliament",
+]
 
 ROOT = Path(__file__).resolve().parent
 OUT_DIR = ROOT / "docs"
@@ -85,6 +116,8 @@ def parse_feed(xml_bytes: bytes) -> list[dict]:
         title = (item.findtext("title") or "").strip()
         link = (item.findtext("link") or "").strip()
         source = (item.findtext("source") or "").strip()
+        src_el = item.find("source")
+        source_url = (src_el.get("url") if src_el is not None else "") or ""
         pub = item.findtext("pubDate")
         if not title or not link:
             continue
@@ -99,6 +132,7 @@ def parse_feed(xml_bytes: bytes) -> list[dict]:
             "title": title,
             "link": link,
             "source": source or "Unknown source",
+            "source_url": source_url,
             "published": published.astimezone(timezone.utc).isoformat() if published else None,
         })
     return articles
@@ -111,9 +145,104 @@ def normalize(title: str) -> str:
     return " ".join(words[:10])
 
 
-def is_blocked(source: str) -> bool:
-    s = source.lower().replace(" ", "")
+def is_blocked(source: str, source_url: str = "") -> bool:
+    s = (source + " " + source_url).lower().replace(" ", "")
     return any(b.replace(" ", "") in s for b in BLOCKED_SOURCES)
+
+
+# --- Relevance filter -------------------------------------------------------
+# A story is kept only if its headline (1) is about police, (2) is about
+# accountability (misconduct, force, lawsuits, discipline...), (3) isn't a story
+# where the officer is the victim, and (4) isn't from or about another country.
+
+POLICE = (r"police|officers?|cops?|deputy|deputies|sheriff'?s?|troopers?|"
+          r"law enforcement|detectives?|sergeant|lieutenant|constables?|"
+          r"corrections officers?|jailers?|[A-Z]{1,4}PD")
+POLICE_RE = re.compile(rf"\b({POLICE})\b", re.I)
+
+ACCOUNTABILITY_RE = re.compile(
+    r"\b(misconduct|excessive force|use[- ]of[- ]force|brutality|wrongful(ly)?|"
+    r"civil rights|internal affairs|body[- ]?cam(era)?s?|dash[- ]?cam|footage|"
+    r"consent decree|oversight|review board|accountability|corruption|corrupt|"
+    r"decertif\w*|tort claim|malicious prosecution|false arrest|unlawful(ly)?|"
+    r"police shooting|officer[- ]involved|shot by (police|an? officer|deputies)|"
+    r"killed by (police|an? officer|deputies)|in[- ]custody death|died in custody|"
+    r"chokehold|taser|tased|racial profiling|qualified immunity|"
+    r"lawsuits?|sues|sued|suing|settles?|settled|settlements?|verdicts?|jury|"
+    r"damages|awarded|federal suit|civil suit|sue|reinstated?|demoted|retaliat\w*|"
+    r"discipline|disciplinary|viral (video|arrest))\b", re.I)
+
+# Terms that are about police accountability on their own, even when the
+# headline never says "police" (e.g. "City settles excessive force suit").
+STANDALONE_RE = re.compile(
+    r"\b(excessive force|use[- ]of[- ]force|police brutality|police misconduct|"
+    r"police shooting|officer[- ]involved|body[- ]?cam(era)? footage|"
+    r"wrongful(ly)? (arrest(ed)?|conviction|convicted|imprisonment|incarceration)|"
+    r"false arrest|malicious prosecution|qualified immunity|racial profiling|"
+    r"chokehold|consent decree|internal affairs)\b", re.I)
+
+# Discipline/criminal words only count when an officer is the one being acted on,
+# e.g. "Dallas officer arrested" but not "Police arrest two suspects".
+OFFICER_SUBJECT_RE = re.compile(
+    rf"\b(officers?|cops?|deputy|deputies|troopers?|sergeant|detectives?|"
+    rf"lieutenant|police chief|sheriff|jailers?)\b(?:\W+\w+){{0,5}}?\W+"
+    rf"(arrested|charged|indicted|fired|suspended|terminated|convicted|sentenced|"
+    rf"resigns?|resigned|placed on leave|on leave|disciplined|demoted|accused|"
+    rf"under investigation|investigated|pleads?|pleaded|guilty)\b", re.I)
+INVESTIGATION_RE = re.compile(
+    rf"\b(investigation|probe|inquiry|review|audit)\b\W+(into|of)\b(?:\W+\w+){{0,6}}?"
+    rf"\W+({POLICE}|department)\b", re.I)
+
+# The officer is the victim or the police are just reporting a crime.
+VICTIM_RE = re.compile(
+    r"\b(officers?|cops?|deputy|deputies|troopers?)\s+(were\s+|was\s+|is\s+)?"
+    r"(shot|injured|hurt|hospitalized|hit|struck|killed|stabbed|attacked|assaulted|"
+    r"wounded|dragged|rammed)\b"
+    r"|\b(assault(ing|ed)?|attack(ing|ed)?|battery|shooting|firing)\s+(on|at)\s+(an?\s+)?"
+    r"(police|officers?|deputy|deputies|law enforcement)"
+    r"|\b(fleeing|fled|flee|crash(ed|ing)? into|ramm?(ed|ing))\s+(from\s+)?(police|an?\s+officer)"
+    r"|\bsuspects?\s+opens?\s+fire|\bopened fire on\b|\bbribe (offer )?to\b", re.I)
+
+FOREIGN_RE = re.compile(
+    r"\b(" + "|".join(re.escape(w) for w in FOREIGN_WORDS) + r")\b"
+    r"|(?<!New )\bMexico\b", re.I)
+FOREIGN_CASE_RE = re.compile(r"\bU\.K\.?(?=\W|$)|\bUK\b|\bMPs?\b|\bPM\b")
+
+
+def is_foreign(title: str, source: str, source_url: str) -> bool:
+    # Letters from non-Latin alphabets (Korean, Arabic, etc.) mean a foreign
+    # outlet; curly quotes and dashes are fine.
+    if any(ord(c) > 0x24F and c.isalpha() for c in title + source):
+        return True
+    if FOREIGN_CASE_RE.search(title):
+        return True
+    t = re.sub(r"\b(UK|MPs?|PM)\b", "", title)   # handled case-sensitively above
+    t = re.sub(r"\bU\.K\.?", "", t)
+    if FOREIGN_RE.search(t):
+        return True
+    if source_url:
+        host = urllib.parse.urlparse(source_url).hostname or ""
+        tld = host.rsplit(".", 1)[-1].lower() if "." in host else ""
+        if tld and tld not in ALLOWED_TLDS:
+            return True
+    return False
+
+
+def is_relevant(title: str) -> bool:
+    if VICTIM_RE.search(title):
+        return False
+    if STANDALONE_RE.search(title):
+        return True
+    if not POLICE_RE.search(title):
+        return False
+    return bool(ACCOUNTABILITY_RE.search(title) or OFFICER_SUBJECT_RE.search(title)
+                or INVESTIGATION_RE.search(title))
+
+
+def keep(a: dict) -> bool:
+    return (is_relevant(a["title"])
+            and not is_foreign(a["title"], a["source"], a.get("source_url", ""))
+            and not is_blocked(a["source"], a.get("source_url", "")))
 
 
 LAWSUIT_WORDS = re.compile(
@@ -150,9 +279,11 @@ def update_archive(archive: list[dict], fetcher=fetch_feed, now=None) -> list[di
     now = now or datetime.now(timezone.utc)
     cutoff = now - timedelta(days=ARCHIVE_DAYS)
 
-    # Drop anything too old, and remember what we already have.
+    # Drop anything too old, and re-check older stories against the current
+    # filters so tightening a filter also cleans up what's already on the page.
     kept = [a for a in archive
-            if (parse_iso(a.get("published")) or parse_iso(a["added"])) >= cutoff]
+            if (parse_iso(a.get("published")) or parse_iso(a["added"])) >= cutoff
+            and keep(a)]
     seen = {normalize(a["title"]) for a in kept}
     added_total = 0
 
@@ -170,7 +301,7 @@ def update_archive(archive: list[dict], fetcher=fetch_feed, now=None) -> list[di
                     continue
                 if pub and pub > now + timedelta(hours=1):   # bogus future dates
                     a["published"] = now.isoformat()
-                if is_blocked(a["source"]):
+                if not keep(a):
                     continue
                 key = normalize(a["title"])
                 if key in seen:
