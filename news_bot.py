@@ -67,7 +67,13 @@ BLOCKED_SOURCES = {
     "israelnationalnews", "israel national news", "geo.tv", "geo news", "thewire",
     "assamtribune", "newsmobile", "iol.co.za", "essexlive", "ukrmedia",
     "mindanao", "newagebd", "new age bd", "cyprus", "mwanzo", "redditch",
+    "arynews", "24newshd", "24 news hd", "patrika", "dawn.com", "tribune.com.pk",
+    "hindustan", "ndtv", "timesofindia", "times of india", "news24", "sowetan",
 }
+
+# Exact outlet names to skip (for short names that could match other words).
+BLOCKED_SOURCE_NAMES = {"iol", "dawn", "the hindu", "geo news", "ary news", "bbc news",
+                        "the guardian", "sky news", "cbc", "ctv news", "global news"}
 
 # Only keep stories from websites ending in one of these (drops .co.uk, .in,
 # .co.za, .ca and other foreign domains).
@@ -86,7 +92,12 @@ FOREIGN_WORDS = [
     "chinese", "hong kong", "israel", "israeli", "gaza", "ukraine", "ukrainian",
     "lviv", "kyiv", "russia", "moscow", "cyprus", "limassol", "greece", "turkey",
     "france", "paris", "germany", "brazil", "colombia", "argentina", "venezuela",
-    "afcon", "parliament",
+    "afcon", "parliament", "rajasthan", "gujarat", "punjab", "kerala", "karnataka",
+    "tamil nadu", "uttar pradesh", "bihar", "hyderabad", "bengaluru", "kolkata",
+    "islamabad", "peshawar", "khyber", "fata", "sindh", "rawalpindi", "naseebo",
+    "kwazulu", "gauteng", "soweto", "nairobi", "lagos", "abuja", "accra", "kampala",
+    "dhaka", "kathmandu", "sri lanka", "malaysia", "singapore", "indonesia",
+    "jakarta", "thailand", "bangkok", "vietnam", "taiwan", "home guard",
 ]
 
 ROOT = Path(__file__).resolve().parent
@@ -138,6 +149,20 @@ def parse_feed(xml_bytes: bytes) -> list[dict]:
     return articles
 
 
+def word_set(title: str) -> set:
+    return {w for w in re.sub(r"[^a-z0-9]+", " ", title.lower()).split() if len(w) > 2}
+
+
+def is_duplicate(a: dict, seen_links: set, seen_words: list) -> bool:
+    if a["link"] in seen_links:
+        return True
+    w = word_set(a["title"])
+    for other in seen_words:
+        if w and other and len(w & other) / len(w | other) >= 0.7:
+            return True
+    return False
+
+
 def normalize(title: str) -> str:
     """Key used to spot the same story syndicated under slightly different titles."""
     t = re.sub(r"[^a-z0-9]+", " ", title.lower())
@@ -146,6 +171,8 @@ def normalize(title: str) -> str:
 
 
 def is_blocked(source: str, source_url: str = "") -> bool:
+    if source.strip().lower() in BLOCKED_SOURCE_NAMES:
+        return True
     s = (source + " " + source_url).lower().replace(" ", "")
     return any(b.replace(" ", "") in s for b in BLOCKED_SOURCES)
 
@@ -205,7 +232,9 @@ VICTIM_RE = re.compile(
 
 FOREIGN_RE = re.compile(
     r"\b(" + "|".join(re.escape(w) for w in FOREIGN_WORDS) + r")\b"
-    r"|(?<!New )\bMexico\b", re.I)
+    r"|(?<!New )\bMexico\b"
+    r"|\bR\s?\d{1,3}[ ,]\d{3}\b"          # South African rand amounts, e.g. R5 000
+    r"|\b(rupees?|crore|lakh)\b", re.I)
 FOREIGN_CASE_RE = re.compile(r"\bU\.K\.?(?=\W|$)|\bUK\b|\bMPs?\b|\bPM\b")
 
 
@@ -284,7 +313,14 @@ def update_archive(archive: list[dict], fetcher=fetch_feed, now=None) -> list[di
     kept = [a for a in archive
             if (parse_iso(a.get("published")) or parse_iso(a["added"])) >= cutoff
             and keep(a)]
-    seen = {normalize(a["title"]) for a in kept}
+    # Remove duplicates already on the page, keeping the earliest copy.
+    seen_links, seen_words, deduped = set(), [], []
+    for a in sorted(kept, key=lambda a: a["added"]):
+        if is_duplicate(a, seen_links, seen_words):
+            continue
+        seen_links.add(a["link"]); seen_words.append(word_set(a["title"]))
+        deduped.append(a)
+    kept = deduped
     added_total = 0
 
     for section, queries in SECTIONS.items():
@@ -303,10 +339,9 @@ def update_archive(archive: list[dict], fetcher=fetch_feed, now=None) -> list[di
                     a["published"] = now.isoformat()
                 if not keep(a):
                     continue
-                key = normalize(a["title"])
-                if key in seen:
+                if is_duplicate(a, seen_links, seen_words):
                     continue
-                seen.add(key)
+                seen_links.add(a["link"]); seen_words.append(word_set(a["title"]))
                 a["section"] = classify(a["title"], section)
                 a["added"] = now.isoformat()
                 new_items.append(a)
