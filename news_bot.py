@@ -69,6 +69,11 @@ BLOCKED_SOURCES = {
     "mindanao", "newagebd", "new age bd", "cyprus", "mwanzo", "redditch",
     "arynews", "24newshd", "24 news hd", "patrika", "dawn.com", "tribune.com.pk",
     "hindustan", "ndtv", "timesofindia", "times of india", "news24", "sowetan",
+    "weirdkaya", "dailytrust", "daily trust", "ua.news", "russpain", "urdupoint",
+    "enca", "kalingatv", "ayradvertiser", "ayr advertiser", "jpost", "jerusalem post",
+    "bianet", "thesouthfirst", "south first", "aima media", "attackofthefanboy",
+    "attack of the fanboy", "magzter", "troypoint", "yahoo news canada",
+    "ca.news.yahoo", "uk.news.yahoo", "punchng", "vanguardngr", "thestar.com.my",
 }
 
 # Exact outlet names to skip (for short names that could match other words).
@@ -82,22 +87,49 @@ ALLOWED_TLDS = {"com", "org", "net", "gov", "us", "edu", "news", "tv", "info",
 
 # Headlines mentioning these places are almost always non-U.S. stories.
 FOREIGN_WORDS = [
-    "india", "indian", "gandhi", "delhi", "mumbai", "pakistan", "lahore", "karachi",
-    "bangladesh", "dhaka", "nigeria", "kenya", "uganda", "tanzania", "south africa",
-    "pietermaritzburg", "durban", "johannesburg", "cape town", "britain", "british",
-    "england", "scotland", "wales", "london", "bristol", "essex", "manchester",
-    "ireland", "dublin", "canada", "canadian", "rcmp", "ontario", "quebec",
-    "toronto", "vancouver", "australia", "sydney", "melbourne", "new zealand",
-    "philippines", "manila", "korea", "korean", "seoul", "jeju", "japan", "china",
-    "chinese", "hong kong", "israel", "israeli", "gaza", "ukraine", "ukrainian",
-    "lviv", "kyiv", "russia", "moscow", "cyprus", "limassol", "greece", "turkey",
-    "france", "paris", "germany", "brazil", "colombia", "argentina", "venezuela",
-    "afcon", "parliament", "rajasthan", "gujarat", "punjab", "kerala", "karnataka",
-    "tamil nadu", "uttar pradesh", "bihar", "hyderabad", "bengaluru", "kolkata",
-    "islamabad", "peshawar", "khyber", "fata", "sindh", "rawalpindi", "naseebo",
-    "kwazulu", "gauteng", "soweto", "nairobi", "lagos", "abuja", "accra", "kampala",
-    "dhaka", "kathmandu", "sri lanka", "malaysia", "singapore", "indonesia",
-    "jakarta", "thailand", "bangkok", "vietnam", "taiwan", "home guard",
+    # countries and regions
+    "india", "pakistan", "bangladesh", "nepal", "sri lanka", "afghanistan", "iran", "iraq",
+    "syria", "israel", "gaza", "west bank", "palestine", "saudi", "yemen", "egypt", "libya",
+    "tunisia", "morocco", "algeria", "nigeria", "ghana", "kenya", "uganda", "tanzania",
+    "rwanda", "ethiopia", "somalia", "sudan", "zimbabwe", "zambia", "south africa",
+    "cameroon", "congo", "britain", "england", "scotland", "wales", "ireland",
+    "northern ireland", "france", "germany", "italy", "spain", "portugal", "netherlands",
+    "belgium", "switzerland", "austria", "poland", "ukraine", "russia", "belarus",
+    "romania", "hungary", "greece", "cyprus", "sweden", "norway", "denmark",
+    "finland", "canada", "australia", "new zealand", "brazil", "argentina", "chile",
+    "colombia", "venezuela", "ecuador", "bolivia", "china", "hong kong", "taiwan", "japan",
+    "korea", "philippines", "malaysia", "singapore", "indonesia", "thailand", "vietnam",
+    "cambodia", "myanmar",
+    # nationalities
+   
+   
+    "south african", "british", "scottish",
+    "welsh",
+    "russian",
+    "turkish", "canadian",
+    "australian",
+   
+   
+    # foreign cities, states and provinces that show up in police news
+    "delhi", "mumbai", "kolkata", "bengaluru", "hyderabad", "chennai", "rajasthan",
+    "gujarat", "punjab", "kerala", "karnataka", "tamil", "uttar pradesh", "bihar",
+    "lahore", "karachi", "islamabad", "peshawar", "rawalpindi", "khyber", "sindh",
+    "dhaka", "kathmandu", "kabul", "tehran", "baghdad", "jerusalem", "tel aviv",
+    "cairo", "lagos", "abuja", "nairobi", "kampala", "accra", "johannesburg",
+    "cape town", "durban", "pietermaritzburg", "kwazulu", "gauteng", "soweto",
+    "birmingham uk", "kent police",
+    "yorkshire", "ayrshire", "edinburgh", "belfast",
+    "madrid", "barcelona", "istanbul", "ankara", "kocaeli",
+    "moscow", "kyiv", "kiev", "lviv", "limassol", "toronto", "vancouver", "montreal",
+    "quebec", "alberta", "manitoba", "saskatchewan", "nova scotia",
+    "grande prairie", "sydney", "brisbane", "queensland",
+    "manila", "mindanao", "jakarta", "bangkok", "seoul", "jeju", "tokyo", "beijing",
+    "shanghai", "johor", "kuala lumpur", "selangor", "penang",
+    # foreign police forces and terms
+    "rcmp", "garda", "gardai", "scotland yard", "met police", "police scotland",
+    "guardia civil", "carabinieri", "gendarmerie", "saps", "nscdc", "efcc", "pnp",
+    "home guard", "idf", "ministry of internal affairs", "constabulary", "parliament",
+    "naseebo", "fata", "tvk", "afcon",
 ]
 
 ROOT = Path(__file__).resolve().parent
@@ -231,10 +263,11 @@ VICTIM_RE = re.compile(
     r"|\bsuspects?\s+opens?\s+fire|\bopened fire on\b|\bbribe (offer )?to\b", re.I)
 
 FOREIGN_RE = re.compile(
-    r"\b(" + "|".join(re.escape(w) for w in FOREIGN_WORDS) + r")\b"
+    r"(?<!new )\b(" + "|".join(re.escape(w) for w in FOREIGN_WORDS) + r")\b"
     r"|(?<!New )\bMexico\b"
     r"|\bR\s?\d{1,3}[ ,]\d{3}\b"          # South African rand amounts, e.g. R5 000
-    r"|\b(rupees?|crore|lakh)\b", re.I)
+    r"|\b(rupees?|crore|lakh|naira|ringgit|shillings?|pesos)\b"
+    r"|[£€₹₦]", re.I)
 FOREIGN_CASE_RE = re.compile(r"\bU\.K\.?(?=\W|$)|\bUK\b|\bMPs?\b|\bPM\b")
 
 
@@ -257,7 +290,21 @@ def is_foreign(title: str, source: str, source_url: str) -> bool:
     return False
 
 
+# "Officer" in these jobs isn't police ("financial officer", "CIA officer"...).
+NON_POLICE_OFFICER_RE = re.compile(
+    r"\b(financial|finance|legion|cia|idf|army|navy|naval|military|marine|air force|"
+    r"compliance|executive|operating|technology|information|medical|health|religious|"
+    r"loan|election|elections|bank|union|petty|warrant|"
+    r"fire|code enforcement|animal control|parking|traffic enforcement|bylaw)\s+officers?\b",
+    re.I)
+STRONG_POLICE_RE = re.compile(
+    r"\b(police|cops?|deputy|deputies|sheriff'?s?|troopers?|law enforcement|"
+    r"[A-Z]{1,4}PD|police officers?)\b", re.I)
+
+
 def is_relevant(title: str) -> bool:
+    if NON_POLICE_OFFICER_RE.search(title) and not STRONG_POLICE_RE.search(title):
+        return False
     if VICTIM_RE.search(title):
         return False
     if STANDALONE_RE.search(title):
